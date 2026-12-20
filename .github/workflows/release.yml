@@ -48,19 +48,17 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
 
-      - name: Install the dependencies and PyInstaller
+      - name: Install the locked dependencies and PyInstaller
         run: |
-          uv venv --python 3.13 .venv
-          uv export --project source --frozen --no-dev --no-emit-project --no-hashes \
-            --output-file requirements.txt
-          uv pip install --python .venv/bin/python -r requirements.txt
-          uv pip install --python .venv/bin/python --no-deps ./source
-          uv pip install --python .venv/bin/python pyinstaller
+          uv sync --project source --frozen --no-dev --no-editable
+          uv pip install --python source/.venv/bin/python pyinstaller
 
       - name: Build the binary
         working-directory: build
-        run: ../.venv/bin/pyinstaller --noconfirm --distpath ../dist --workpath ../work codeguard.spec
+        run: ../source/.venv/bin/pyinstaller --noconfirm --distpath ../dist --workpath ../work codeguard.spec
 
       - name: Smoke test the binary
         run: ./dist/codeguard --help
@@ -97,9 +95,10 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
         run: |
-          gh release create "v${{ inputs.version }}" dist/* \
-            --repo "${{ github.repository }}" \
-            --target "${{ github.sha }}" \
-            --title "codeguard ${{ inputs.version }}" \
+          gh release create "v$VERSION" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "codeguard $VERSION" \
             --generate-notes
